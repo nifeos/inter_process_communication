@@ -1,0 +1,24 @@
+Falsifies `inter_process_communication::timer::verification::the_cache_is_never_later_than_an_armed_deadline`.
+
+The defect: arming overwrites the cache with the new deadline instead of taking the minimum. It
+reads naturally, because "the next thing due" is what was just armed, and it is right whenever only
+one timer is armed, which is every single-consumer test.
+
+Expected to fail: `cache_is_sound` after an arm, whenever another timer was already armed earlier
+than the new deadline: that timer's expiry is now invisible to the tick.
+
+Region: 1 src/timer.rs lowered sha256:86ba65955f546f89780a6bfacff7a8952543328d628cd1a27ed394ecd45f3c26
+
+diff --git a/src/timer.rs b/src/timer.rs
+--- a/src/timer.rs
++++ b/src/timer.rs
+@@ -120,7 +120,7 @@
+ /// **The cache after arming `deadline`**: never raised, only lowered. Called under the same lock
+ /// as the arm, so the cache and the timers never disagree for anyone who holds it.
+ pub fn lowered(cached: u64, deadline: u64) -> u64 {
+-    cached.min(deadline)
++    deadline
+ }
+ 
+ /// **Whether the tick must walk.** An idle tick compares `now` with the cached earliest once, and
+/// walks only when `now` is at or past it.

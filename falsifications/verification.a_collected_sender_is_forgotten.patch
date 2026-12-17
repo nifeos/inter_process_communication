@@ -1,0 +1,32 @@
+Falsifies `inter_process_communication::verification::a_collected_sender_is_forgotten`.
+
+The defect: the collected sender is put back on the queue it came from, so collecting it is a
+peek rather than a take. This is a design error with an argument behind it rather than a typo:
+the caller is blocked and something has to be able to find it again, and leaving it queued looks
+like the cheapest way to keep it findable. The rule that a reply capability is one-shot says
+otherwise: after the collect, the reply capability is meant to be the only name for that thread
+anywhere.
+
+Expected to fail: the harness's `assert!(e.is_idle())` after a `FromSender`, and the second
+receive would produce the same caller again, which is a second name for a thread that is
+supposed to be replied to exactly once.
+
+One token cannot be both pushed and returned, so the defect is written the only way it can be,
+by minting a second token with `unsafe`. That this takes an `unsafe` block a reviewer has to sign
+is the token doing its job; the harness is still shown to catch the result.
+
+Region: 1 src/rendezvous.rs Rendezvous::receive sha256:29d4d0549dd33ac72f6b541838bda0dbfa33241e2115f1efa406da0328b71a85
+
+diff --git a/src/rendezvous.rs b/src/rendezvous.rs
+--- a/src/rendezvous.rs
++++ b/src/rendezvous.rs
+@@ -498,6 +498,8 @@
+             self.pending -= 1;
+             ReceiveVerdict::Signal(me)
+-        } else if let Some(sender) = self.take_sender() {
++        } else if let Some(sender) = self.take_sender() {
++            // SAFETY: none. This is the defect: a second token for a node that keeps the first.
++            self.queue_sender(unsafe { Unqueued::new(sender.as_non_null()) }, Need::NoSlot);
+             ReceiveVerdict::FromSender(sender, me)
+         } else {
+             self.queue_receiver(me);

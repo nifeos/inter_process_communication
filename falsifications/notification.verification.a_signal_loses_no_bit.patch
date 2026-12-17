@@ -1,0 +1,23 @@
+Falsifies `inter_process_communication::notification::verification::a_signal_loses_no_bit`.
+
+The defect: the bound delivery hands over only the new bits and clears the word, dropping
+whatever accumulated while the bound thread was elsewhere. It reads naturally, because the signal
+"is" the bits it carried.
+
+Expected to fail: `assert_eq!(delivered | n.word, before | bits)` whenever the word was non-zero
+before a bound-receiving signal.
+
+Region: 1 src/notification.rs Notification::signal sha256:3ead3c5ac30a242cd461d1bdf01e150d2bb8669d5d4793841798e2751888284e
+
+diff --git a/src/notification.rs b/src/notification.rs
+--- a/src/notification.rs
++++ b/src/notification.rs
+@@ -187,7 +187,7 @@
+             // of what is pending. `| self.word` would be a no-op, and writing it would hide that.
+             SignalVerdict::Woke(waiter, bits)
+         } else if bound_receiving {
+-            let word = self.word | bits;
++            let word = bits;
+             self.word = 0;
+             SignalVerdict::ToBound(word)
+         } else {

@@ -1,0 +1,22 @@
+Falsifies `inter_process_communication::timer::verification::an_expiry_pass_reads_each_timer_once`.
+
+The defect: a step that fires a timer resumes the next step at that timer rather than just past it.
+Every timer still fires once, since a fired timer is disarmed, and the cache comes out right, so
+only the read count shows it: each step reads the timer the last one fired again.
+
+Expected to fail: `assert_eq!(reads, 3, "a pass reads each timer once")` whenever a timer is due.
+
+Region: 1 src/timer.rs ExpiryPass::step sha256:2ac15a2151ac6020124da8b9dd75d9a28a3f802323c831aa71a93633244e99b3
+
+diff --git a/src/timer.rs b/src/timer.rs
+--- a/src/timer.rs
++++ b/src/timer.rs
+@@ -205,7 +205,7 @@
+                 "a step started before resume_at"
+             );
+             if let Some(target) = t.expire(self.now) {
+-                self.resume_at = position + 1;
++                self.resume_at = position;
+                 return ExpiryStep::Fired(target);
+             }
+             if let Some(d) = t.deadline() {

@@ -1,0 +1,3 @@
+src/rendezvous.rs: replace && with || in <impl PartialEq for SendVerdict<T>>::eq # equivalent under Unqueued::new's contract: each node has one token, so two verdicts can agree on one node only when they are the same verdict, where && and || agree
+src/rendezvous.rs: replace && with || in <impl PartialEq for ReceiveVerdict<T>>::eq # equivalent under Unqueued::new's contract: each node has one token, so two verdicts can agree on one node only when they are the same verdict, where && and || agree
+src/rendezvous.rs: replace < with <= in has_arrived_before # < and <= differ only when two stamps are equal, and queue_sender gives each queued sender its own stamp, so two queued senders never share one

@@ -1,0 +1,23 @@
+Falsifies `inter_process_communication::verification::a_receive_takes_the_sender_that_arrived_first`.
+
+The defect: the two heads' stamps compare as plain integers instead of by their wrapping difference.
+It is the obvious comparison, and it is right until the arrival counter wraps.
+
+Expected to fail: the harness's `assert!(e.next_sender() == Some(first))` (and the collect that follows)
+when the symbolic counter starts at `u64::MAX`: the second sender's stamp wraps to 0 and compares
+as the older one.
+
+Region: 1 src/rendezvous.rs Rendezvous::queue_to_take sha256:927e6cf66bd795d18b2ad6dfa3e48b702354903a6539b17e8e99b71b5c920298
+
+diff --git a/src/rendezvous.rs b/src/rendezvous.rs
+--- a/src/rendezvous.rs
++++ b/src/rendezvous.rs
+@@ -380,7 +380,7 @@
+                 *T::arrival(needing_slot).as_ptr(),
+             )
+         };
+-        if has_arrived_before(needing_at, free_at) {
++        if needing_at < free_at {
+             Some(Need::Slot)
+         } else {
+             Some(Need::NoSlot)

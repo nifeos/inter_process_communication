@@ -1,0 +1,21 @@
+Falsifies `inter_process_communication::timer::verification::a_canceled_or_rearmed_timer_never_fires_stale`.
+
+The defect: cancel reports what was pending but does not disarm it. The return value is right, so
+a caller testing only what `CANCEL` returns sees nothing wrong.
+
+Expected to fail: `assert!(got != Some(1))` once `now` passes the canceled deadline.
+
+Region: 1 src/timer.rs Timer::cancel sha256:5081e71a2d6b8e0265e2dc0ef9dd15ae78f7a136ccb2389082536d17e7b3cf08
+
+diff --git a/src/timer.rs b/src/timer.rs
+--- a/src/timer.rs
++++ b/src/timer.rs
+@@ -91,7 +91,7 @@
+     /// was armed (never armed, already fired, or already canceled). A caller that gets `false`
+     /// back knows the signal, if any, has already been sent.
+     pub fn cancel(&mut self) -> bool {
+-        self.armed.take().is_some()
++        self.armed.is_some()
+     }
+ 
+     /// **Fire if due**: `Some(target)` and disarmed when the deadline is at or before `now`,

@@ -1,0 +1,25 @@
+Falsifies `inter_process_communication::verification::next_sender_is_the_sender_a_receive_collects`.
+
+The defect: the peek reads the sender queue and forgets that a receive drains a pending signal
+first. It is the natural first draft, because the method's name is about senders and the signal
+count lives in another field.
+
+Expected to fail: the harness's `assert!(peeked.is_none())` when `pending > 0` and a sender is
+queued. The receive returns `Signal`, while the peek named the sender, so a receiver that filed
+that sender's capability first would hold a copy of a capability it never collected.
+
+Region: 1 src/rendezvous.rs Rendezvous::next_sender sha256:a4c203ddc29c32c2fc41e268dfaed042932d87d188939d5f4e0603bd45b2fc0f
+
+diff --git a/src/rendezvous.rs b/src/rendezvous.rs
+--- a/src/rendezvous.rs
++++ b/src/rendezvous.rs
+@@ -578,9 +578,6 @@
+     /// comes first or no sender waits. A receiver that must make room for what the sender carries
+     /// looks first, and only then receives, so a sender it cannot take stays queued where it was.
+     pub fn next_sender(&self) -> Option<NonNull<T>> {
+-        if self.pending > 0 {
+-            return None;
+-        }
+         self.sender_front(self.queue_to_take()?)
+     }
+ 

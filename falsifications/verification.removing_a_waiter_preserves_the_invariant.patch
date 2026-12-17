@@ -1,0 +1,30 @@
+Falsifies `inter_process_communication::verification::removing_a_waiter_preserves_the_invariant`.
+
+The defect: `remove_sender` takes the victim off and then puts it back. The function still returns
+the right answer to every caller that only asks whether the waiter was there.
+
+Expected to fail: the harness's `assert!(found.is_none() || e.is_idle())`, on a hit. The invariant
+assertion survives, because the queue the tag names still holds a thread, which is why this
+harness states both: a remove that reports success while leaving the thread queued is how
+ending a permanently blocked thread goes wrong, ending the thread and then finding it again on a
+wait queue.
+
+The defect mints a second token with `unsafe`, because one token cannot be both pushed and
+returned. That this takes an `unsafe` block a reviewer has to sign is the token doing its job; the
+harness is still shown to catch the result.
+
+Region: 1 src/rendezvous.rs Rendezvous::remove_sender sha256:65e19d424123d1709559c4d29191f12719ebbb6b7c143322a70c7de091018721
+
+diff --git a/src/rendezvous.rs b/src/rendezvous.rs
+--- a/src/rendezvous.rs
++++ b/src/rendezvous.rs
+@@ -297,4 +297,8 @@
+             .or_else(|| senders.needing_slot.remove(victim));
+-        if senders.is_empty() {
++        if let Some(node) = &found {
++            // SAFETY: none. This is the defect: the victim goes back on the queue it was taken off.
++            senders.slot_free.push_back(unsafe { Unqueued::new(node.as_non_null()) });
++        }
++        if senders.is_empty() {
+             self.waiting = Waiting::Nobody;
+         }

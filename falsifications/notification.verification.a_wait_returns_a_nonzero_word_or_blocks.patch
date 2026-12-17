@@ -1,0 +1,21 @@
+Falsifies `inter_process_communication::notification::verification::a_wait_returns_a_nonzero_word_or_blocks`.
+
+The defect: `WAIT` reads the word and forgets to clear it, so the same bits are delivered again
+on every later wait. A copy where a take was meant.
+
+Expected to fail: `assert_eq!(n.word, 0)` after `WaitVerdict::Word`.
+
+Region: 1 src/notification.rs Notification::wait sha256:be61ea2bac54acd835cbc06a8de113a947ff1af6a3059dac70fcaaff08eca4f6
+
+diff --git a/src/notification.rs b/src/notification.rs
+--- a/src/notification.rs
++++ b/src/notification.rs
+@@ -200,7 +200,7 @@
+     /// `me`, and the caller blocks it.
+     pub fn wait(&mut self, me: Unqueued<T>) -> WaitVerdict<T> {
+         if self.word != 0 {
+-            WaitVerdict::Word(core::mem::take(&mut self.word), me)
++            WaitVerdict::Word(self.word, me)
+         } else {
+             self.waiters.push_back(me);
+             WaitVerdict::Blocked

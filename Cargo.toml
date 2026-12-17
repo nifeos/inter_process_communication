@@ -1,0 +1,33 @@
+[package]
+name = "inter_process_communication"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "The wait-queue decisions of a kernel's rendezvous, notification, timer and address wait queues, as safe state machines over intrusive queues"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nifeos/inter_process_communication"
+readme = "README.md"
+keywords = ["no-std", "ipc", "intrusive", "kani"]
+categories = ["no-std", "no-std::no-alloc", "concurrency"]
+publish = false     # the release that publishes deletes this line
+
+# The host tests drive every decision through a node of their own, so no bench target exists.
+[lib]
+bench = false
+
+[lints.rust]
+# `cfg(kani)` is set by the Kani model checker, which proves this crate's harnesses.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+unsafe_op_in_unsafe_fn = "warn"
+missing_docs = "warn"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+cast_ptr_alignment = "warn"
+ptr_as_ptr = "warn"
+semicolon_if_nothing_returned = "warn"
+manual_let_else = "warn"
+doc_markdown = "warn"
+
+[dependencies]
+intrusive_queue = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/intrusive_queue", rev = "cee2b5935d74fafbf10c62e7b9e8adb2c89570bd" }

@@ -1,0 +1,26 @@
+Falsifies `inter_process_communication::verification::a_bound_rendezvous_never_yields_a_sender`.
+
+The defect: `bind_to_interrupt` sets the flag and leaves the sender queue alone. That is the
+natural reading of the rule that an interrupt's endpoint refuses every send, since `send`
+already checks the flag, and it misses the senders that queued before the bind.
+
+Expected to fail: `refused == usize::from(sender_was_queued)` when `seed` queued a sender, and
+the closing `!matches!(e.receive(me), ReceiveVerdict::FromSender(..))`, because the driver's receive
+collects the parked sender and wakes holding its words.
+
+Region: 1 src/rendezvous.rs Rendezvous::bind_to_interrupt sha256:36f882a6de3cc6d05294c9c645e26073c0345e8c5bf8709322109826eddb7d4c
+
+diff --git a/src/rendezvous.rs b/src/rendezvous.rs
+--- a/src/rendezvous.rs
++++ b/src/rendezvous.rs
+@@ -217,9 +217,7 @@
+     /// here can return [`ReceiveVerdict::FromSender`]. Queued receivers stay: they wait for the interrupt.
+     pub fn bind_to_interrupt(&mut self, mut refuse: impl FnMut(Unqueued<T>)) {
+         self.bound_to_interrupt = true;
+-        while let Some(sender) = self.take_sender() {
+-            refuse(sender);
+-        }
++        let _ = &mut refuse;
+     }
+ 
+     /// Whether [`bind_to_interrupt`](Self::bind_to_interrupt) has been called on this rendezvous.

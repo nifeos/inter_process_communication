@@ -1,0 +1,26 @@
+Falsifies `inter_process_communication::verification::receive_preserves_the_invariant`.
+
+The defect: collecting the last sender leaves the tag on an empty sender queue, the mirror of the
+slip `send_preserves_the_invariant.patch` injects and in the mirror function. Kept as its own
+record rather than folded into one, because each harness is evidence about its own operation and
+a shared patch would leave either one unable to say it had been falsified.
+
+Expected to fail: the harness's `assert!(e.one_queue_invariant_holds())`, on a rendezvous seeded
+with one sender and no pending signal, after the receive collects it. The rendezvous would call
+itself busy with nobody on it.
+
+Region: 1 src/rendezvous.rs Rendezvous::take_sender_from sha256:793b6ae8487dfa27324862ef8b0abcc5488bbe64497e30d063088ce503bfc29b
+
+diff --git a/src/rendezvous.rs b/src/rendezvous.rs
+--- a/src/rendezvous.rs
++++ b/src/rendezvous.rs
+@@ -408,9 +408,6 @@
+             Need::NoSlot => senders.slot_free.pop_front(),
+             Need::Slot => senders.needing_slot.pop_front(),
+         };
+-        if senders.is_empty() {
+-            self.waiting = Waiting::Nobody;
+-        }
+         sender
+     }
+ 
