@@ -630,7 +630,7 @@ impl<T: Arrival> Rendezvous<T> {
 /// wrapping difference is negative, which is exact while fewer than 2^63 senders wait at once.
 #[inline(always)]
 fn has_arrived_before(a: u64, b: u64) -> bool {
-    a.wrapping_sub(b).cast_signed() < 0
+    (a.wrapping_sub(b) as i64) < 0
 }
 
 impl<T: Arrival> Default for Rendezvous<T> {
