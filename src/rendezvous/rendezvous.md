@@ -4,8 +4,8 @@ receiver's table, stamped in arrival order ([`Arrival`]). See `docs/design.md`.
 
 # Examples
 
-The three decisions, and the invariant across them. `T` stands in for the kernel's TCB, with
-the same one link.
+The three decisions, and the invariant across them. `T` stands in for the kernel's thread control
+block (TCB), with the same one link.
 
 ```
 # use core::ptr::NonNull;
