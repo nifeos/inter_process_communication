@@ -5,10 +5,10 @@ synchronous rendezvous, the notification, the timer and the address wait queues.
 state machine over intrusive queues, and the kernel wraps it with what the crate cannot see:
 mailboxes, run queues, the one-shot reply capability, the thread table and the locks.
 
-Decision D2 keeps the four modules in one crate. Every one of them is a safe state machine over
-`intrusive_queue`'s unqueued tokens, they share one token discipline, and their proofs share one
-shape. The publish review settles the scope if the crate ever goes to one, and splitting the four
-would then be that review's call.
+The four modules stay together because each is a safe state machine over `intrusive_queue`'s
+unqueued tokens, they share one token discipline and one proof shape, and the kernel protects all
+four under its IPC-tables lock. The publish review settles the scope if the crate ever goes to one,
+and splitting the four would then be that review's call.
 
 ## The rendezvous
 

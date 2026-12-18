@@ -5,10 +5,12 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/nifeos/inter_process_communication#license)
 [![minimum Rust version](https://img.shields.io/badge/rust-1.85%2B-blue.svg)](https://github.com/nifeos/inter_process_communication/blob/main/Cargo.toml)
 
-The wait-queue decisions of a kernel's rendezvous, notification, timer and address wait queues, as
-safe state machines over intrusive queues. The four modules stay together because each is a safe
-state machine over `intrusive_queue`'s unqueued tokens, they share one token discipline, and their
-proofs share one shape. The publish review settles the scope if the crate ever goes to a release.
+The wait-queue decisions of a kernel's inter-process communication (IPC): the rendezvous, the
+notification, the timer and the address wait queues, as safe state machines over intrusive queues.
+The four modules stay together because each is a safe state machine over `intrusive_queue`'s
+unqueued tokens, they share one token discipline and one proof shape, and the kernel protects all
+four under its IPC-tables lock. The publish review settles the scope if the crate ever goes to a
+release.
 The crate is `no_std` with no allocator, and its one dependency is `intrusive_queue`.
 
 ## What it does
@@ -79,11 +81,11 @@ match endpoint.send(client_token) {
 assert!(endpoint.is_idle());
 ```
 
-The next section has the commands to build and test the crate.
+The `## Building and testing` section has the commands to build and test the crate.
 
 ## What is proven
 
-Each numbered claim below is a Kani harness, and the name in the bullet runs it alone. The
+Each claim below names a Kani harness, and the name in the bullet runs it alone. The
 properties are inductive steps over at most one waiter per queue, stated in `docs/design.md`.
 
 - `verification::send_preserves_the_invariant`: a send preserves the one-queue invariant.
@@ -172,8 +174,8 @@ finds a rendezvous that calls itself busy with nobody on it. Every harness carri
 - The proofs are inductive steps over one waiter per queue. A queue of many waiters rests on the
   argument in `docs/design.md`, not on a proof.
 - The address wait table has host tests and no harness.
-- The crate holds the four modules together (decision D2), and the publish review settles the
-  scope if the crate ever goes to a release.
+- The crate holds the four modules together, and the publish review settles the scope if the
+  crate ever goes to a release.
 
 ## Minimum Rust version
 
