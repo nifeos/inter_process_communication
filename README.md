@@ -83,9 +83,10 @@ on no queue. `Unqueued::new` mints a token. It is `unsafe`, and its caller promi
 - The node is on no queue and has no other token. While it waits on a queue, nothing but the queue
   writes its link, and no reference to the node is live across a queue operation.
 
-Take the pointer from the node's owner, with `&raw mut` or `Box::into_raw`, and never from a
-reference, as `NonNull::from(&mut node)` does. A later borrow of the node invalidates a pointer
-made from a reference, and the queue's next use of it is undefined behavior.
+Take the pointer from the node's owner: the one `Box::into_raw` returned, or `&raw mut` on a local
+that the program does not name again. Never take it from a reference, as `NonNull::from(&mut node)`
+does. A later borrow of the node invalidates a pointer made from a reference, or one made by
+`&raw mut` on a local, and the queue's next use of it is undefined behavior.
 [The caller's contract](https://github.com/partsfoundry/intrusive_queue#the-callers-contract) in
 `intrusive_queue` has the full rules.
 
