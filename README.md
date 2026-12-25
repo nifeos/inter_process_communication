@@ -8,10 +8,14 @@
 The wait-queue decisions of a kernel's inter-process communication (IPC): the rendezvous, the
 notification, the timer and the address wait queues, as safe state machines over intrusive queues.
 The four modules stay together because each is a safe state machine over `intrusive_queue`'s
-unqueued tokens, they share one token discipline and one proof shape, and the kernel protects all
-four under its IPC-tables lock. The publish review settles the scope if the crate ever goes to a
-release.
-The crate is `no_std` with no allocator, and its one dependency is `intrusive_queue`.
+unqueued tokens, they follow one rule for tokens and one form of proof, and a kernel can protect
+all four under one lock.
+
+The crate takes no lock. The caller serializes every access to these objects and to the nodes
+queued on them, an interrupt handler's included.
+
+The crate is `no_std` with no allocator, and its one dependency is
+[`intrusive_queue`](https://github.com/partsfoundry/intrusive_queue).
 
 ## What it does
 
@@ -20,19 +24,67 @@ The crate is `no_std` with no allocator, and its one dependency is `intrusive_qu
   queue in one of two queues by whether delivering them needs a slot in the receiver's capability
   table, and an arrival stamp orders the two queues against each other.
 - `Notification`: the doorbell. A signaler combines bits into a word and never blocks, and a
-  waiter takes whatever accumulated.
+  waiter takes whatever accumulated. A kernel may bind one thread to a notification, so that a
+  signal also reaches that thread while it waits in a rendezvous receive. That thread is the bound
+  receiver.
 - `Timer`: one armed deadline per timer, the cached earliest deadline a tick compares against, and
   an expiry pass that reads each timer once.
 - `AddressWaitTable`: threads parked on a memory word, found again by an address space and a
   virtual address, with the key hashed to one of a fixed number of buckets.
 
-Every operation returns a verdict: `SendVerdict`, `ReceiveVerdict`, `SignalVerdict`, `WaitVerdict`,
-`ArmVerdict` or `ExpiryStep`. The verdict that leaves the caller off a queue hands its token back,
-and the one that queues the caller keeps the token. `Rendezvous::bind_to_interrupt` makes an
+These operations return a verdict, an enum the caller matches on:
+
+| operation | verdict |
+|---|---|
+| `Rendezvous::send`, `Rendezvous::send_needing_slot` | `SendVerdict` |
+| `Rendezvous::receive` | `ReceiveVerdict` |
+| `Notification::signal` | `SignalVerdict` |
+| `Notification::wait` | `WaitVerdict` |
+| `Timer::arm` | `ArmVerdict` |
+| `ExpiryPass::step` | `ExpiryStep` |
+
+A send, receive or wait verdict that leaves the caller off a queue hands its token back, and the
+one that queues the caller keeps the token.
+
+The other operations return plain types. `Rendezvous::receive_slot_free` returns a `Result`: a
+`ReceiveVerdict`, or the caller's token when every waiting sender needs a slot.
+`Rendezvous::signal` returns the token of the receiver it woke, if any, and the remove methods
+return the token of the thread they took off, if it was there. `Timer::cancel` returns whether it
+stopped a deadline, and `Timer::expire` returns the target when the deadline is due.
+`AddressWaitTable::park` returns nothing, and `AddressWaitTable::take` returns a queue of the
+waiters to wake.
+
+`Rendezvous::bind_to_interrupt` makes an
 endpoint refuse every send (`SendVerdict::Refused`), so a driver waiting on a hardware interrupt
 never receives a sender's words.
 
 ## EXAMPLES
+
+The crate is not on crates.io (its `Cargo.toml` sets `publish = false`) and has no release. Depend
+on it by git, and on `intrusive_queue`, whose types its interface uses:
+
+```toml
+[dependencies]
+inter_process_communication = { git = "https://github.com/nifeos/inter_process_communication" }
+intrusive_queue = { git = "https://github.com/partsfoundry/intrusive_queue", rev = "d6724834611b9a00f26280f684fbeb7b57eadf13" }
+```
+
+Copy the second line exactly. Its `rev` is the one this crate's `Cargo.toml` pins. Cargo treats the
+same commit named by a tag, or by the URL alone, as a different package, and then the two crates'
+types do not match. `cargo doc --open` in a clone builds this crate's documentation.
+
+The example uses three names from `intrusive_queue`. A `Node` is a type that can sit on a queue. A
+`Link` is the field in the node that the queue writes. An `Unqueued` token proves that its node is
+on no queue. `Unqueued::new` is the one `unsafe` call, and its caller promises two things:
+
+- The node outlives every queue it joins.
+- The node is on no queue and has no other token, and nothing but the queue touches it while it waits there.
+
+Take the pointer from the node's owner, with `&raw mut` or `Box::into_raw`, and never from a
+reference, as `NonNull::from(&mut node)` does. A later borrow of the node invalidates a pointer
+made from a reference, and the queue's next use of it is undefined behavior.
+[The caller's contract](https://github.com/partsfoundry/intrusive_queue#the-callers-contract) in
+`intrusive_queue` has the full rules.
 
 One server parks in a receive; a client sends, meets it, and both tokens come back:
 
@@ -132,6 +184,17 @@ properties are inductive steps over at most one waiter per queue, stated in `doc
 
 ## Building and testing
 
+The build needs Rust, installed with [rustup](https://rustup.rs), and a C toolchain, because Rust
+links with `cc`. On Ubuntu:
+
+```sh
+sudo apt-get update && sudo apt-get install -y build-essential curl git
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
+```
+
+Then, in a clone of this repository:
+
 ```sh
 cargo test
 rustup target add aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf x86_64-unknown-none
@@ -142,8 +205,9 @@ cargo build --lib --target aarch64-unknown-none-softfloat   # also riscv64imac-u
 
 The proofs need Kani 0.68.0. Install it with `cargo install --locked kani-verifier --version
 0.68.0`, then run `cargo kani setup`, which downloads a model checker and needs network access.
-`cargo kani` then takes about half a minute and peaks near 330 MiB, the recorded Kani 0.68.0
-measurement for this crate. One harness:
+`cargo kani` then runs every harness. It took 353 seconds and 1.41 GiB of memory at its peak on an
+Intel Xeon Platinum 8160. To measure your host, install the `time` package and run
+`/usr/bin/time -v cargo kani`. One harness:
 
 ```sh
 cargo kani --harness verification::send_preserves_the_invariant --exact
@@ -174,13 +238,18 @@ finds a rendezvous that calls itself busy with nobody on it. Every harness carri
 - The proofs are inductive steps over one waiter per queue. A queue of many waiters rests on the
   argument in `docs/design.md`, not on a proof.
 - The address wait table has host tests and no harness.
-- The crate holds the four modules together, and the publish review settles the scope if the
-  crate ever goes to a release.
+- The crate has no release, and which of the four modules it holds may change before the first one.
 
 ## Minimum Rust version
 
-Rust 1.85. To check it: `rustup toolchain install 1.85 --profile minimal`, then `cargo +1.85 test`,
-and the bare-metal build with the same `+1.85`.
+Rust 1.85. To check it:
+
+```sh
+rustup toolchain install 1.85 --profile minimal
+rustup target add --toolchain 1.85 aarch64-unknown-none-softfloat riscv64imac-unknown-none-elf x86_64-unknown-none
+cargo +1.85 test
+cargo +1.85 build --lib --target aarch64-unknown-none-softfloat   # also riscv64imac-unknown-none-elf and x86_64-unknown-none
+```
 
 ## License
 

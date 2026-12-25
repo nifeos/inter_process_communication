@@ -6,9 +6,26 @@ state machine over intrusive queues, and the kernel wraps it with what the crate
 mailboxes, run queues, the one-shot reply capability, the thread table and the locks.
 
 The four modules stay together because each is a safe state machine over `intrusive_queue`'s
-unqueued tokens, they share one token discipline and one proof shape, and the kernel protects all
-four under its IPC-tables lock. The publish review settles the scope if the crate ever goes to one,
-and splitting the four would then be that review's call.
+unqueued tokens, they follow one rule for tokens and one form of proof, and the kernel protects all
+four under one lock. The crate has no release, and which modules it holds may change before the
+first one.
+
+The crate takes no lock. The kernel serializes every access to these objects and to the nodes
+queued on them, an interrupt handler's included.
+
+## Terms
+
+"The kernel" is the program that uses the crate. These words name parts of it:
+
+- Bound receiver: the one thread a kernel may bind to a notification, so that a signal also reaches
+  that thread while it waits in a rendezvous receive.
+- Corpse: a supervised thread that has died and whose memory the kernel has not freed yet.
+- Death message: the message that tells a corpse's supervisor about the death.
+- Supervision rendezvous: the rendezvous where a supervisor receives death messages.
+- Reaper: the kernel code that frees dead threads.
+- File a slot: write a capability into a free slot of the receiver's capability table.
+- Wait role: the kernel's record, in a blocked thread, of what the thread waits for. A reply waiter
+  is a thread whose role says that it waits for the reply to its call.
 
 ## The rendezvous
 
@@ -182,11 +199,15 @@ keeps senders and receivers from waiting at once, so the harnesses check what it
 last pop from a queue returns the tag to nobody, and `is_idle` is never wrong. The send harness
 folds the interrupt refusal in, the token harness checks both operations over every seeded state,
 and the collected-sender harness states that a receive leaves no name for the sender behind. The
-remove harness is the only bounded one. Its interesting case is the miss: a walk over a queue the
-victim is not on must leave that queue exactly as it was. It runs one symbolic remove per run,
-because a run of both removes twice each did not finish in seventeen minutes, and `unwind(3)` with
-one remove takes 0.2 seconds. Kani checks the unwinding assertion, so the bound is sound. A queue
-of many waiters rests on an argument here, as in every other harness, not on a proof.
+remove harness's interesting case is the miss: a walk over a queue the victim is not on must leave
+that queue exactly as it was. It runs one symbolic remove per run, because a run of both removes
+twice each did not finish in seventeen minutes.
+
+Seven harnesses walk a queue or a set of timers, and each carries a loop bound
+(`#[kani::unwind]`): three for the rendezvous, one for the notification and three for the timer.
+Kani checks the unwinding assertion, so a bound that is too small fails the harness and hides
+nothing. A queue of many waiters rests on an argument here, as in every other harness, not on a
+proof.
 
 The timer harnesses run over three timers. That covers the two orders a walk can get wrong: the
 first due timer is not the only due timer, and a due timer sits between two that are not. Three
