@@ -374,7 +374,7 @@ fn a_known_receiver_leaves_without_a_walk() {
         remove: impl FnOnce(&mut Rendezvous<N>, NonNull<N>) -> Option<Unqueued<N>>,
     ) -> (usize, Rendezvous<N>) {
         let mut e: Rendezvous<N> = Rendezvous::new();
-        let last = NonNull::from(&mut **nodes.last_mut().unwrap());
+        let last = nodes.last().unwrap().owning_pointer();
         for n in nodes.iter_mut() {
             assert_eq!(e.receive(token(n)), ReceiveVerdict::Blocked);
         }
@@ -404,7 +404,7 @@ fn a_known_receiver_leaves_without_a_walk() {
     assert_eq!(e.debug_counts(), counts(0, 999, 0));
     // The survivors leave in the order they came.
     for n in &mut many[..999] {
-        let p = NonNull::from(&mut **n);
+        let p = n.owning_pointer();
         // SAFETY: `n` is still queued here: only the last receiver has left.
         assert!(unsafe { e.remove_receiver_unchecked(p) }.is_some_and(|t| t == p));
     }
