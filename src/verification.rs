@@ -218,8 +218,8 @@ fn a_token_comes_back_exactly_when_its_node_did_not_queue() {
 ///
 /// The miss matters most: the kernel asks both removes on every victim, and a walk over a queue
 /// the victim is not on must leave it exactly as it was. `unwind(3)` is sound because `seed` queues at
-/// most one waiter and Kani checks the unwinding assertion. See `docs/design.md` ("The rendezvous
-/// harnesses").
+/// most one waiter and Kani checks the unwinding assertion. See `docs/design.md` ("How it is
+/// proved").
 #[kani::proof]
 #[kani::unwind(3)]
 fn removing_a_waiter_preserves_the_invariant() {
@@ -312,8 +312,12 @@ fn next_sender_is_the_sender_a_receive_collects() {
     seed(&mut e, s, r);
     let peeked = e.next_sender();
     match e.receive(me) {
-        ReceiveVerdict::FromSender(sender, _) => assert!(peeked.is_some_and(|p| sender == p)),
-        _ => assert!(peeked.is_none()),
+        ReceiveVerdict::FromSender(sender, _) => {
+            assert!(peeked.is_some_and(|p| sender == p));
+        }
+        _ => {
+            assert!(peeked.is_none());
+        }
     }
 }
 
@@ -354,8 +358,12 @@ fn a_slot_free_receive_takes_no_sender_that_needs_a_slot() {
         Ok(ReceiveVerdict::FromSender(sender, _)) => {
             assert!(sender == sender_pointer && !needs_slot && pending == 0);
         }
-        Ok(ReceiveVerdict::Signal(_)) => assert!(pending > 0),
-        Ok(ReceiveVerdict::Blocked) => assert!(pending == 0 && before.queued_senders == 0),
+        Ok(ReceiveVerdict::Signal(_)) => {
+            assert!(pending > 0);
+        }
+        Ok(ReceiveVerdict::Blocked) => {
+            assert!(pending == 0 && before.queued_senders == 0);
+        }
         Err(back) => {
             assert!(
                 needs_slot && pending == 0,
