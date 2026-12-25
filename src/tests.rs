@@ -964,3 +964,17 @@ fn a_full_receiver_reaches_no_more_links_behind_a_longer_queue() {
         "a receive reached more links behind a longer sender queue"
     );
 }
+
+/// **The README names the `intrusive_queue` source that `Cargo.toml` pins.** Cargo treats another
+/// spelling of the source as a second package, whose types do not match this crate's.
+#[test]
+fn the_readme_gives_the_pinned_queue_source() {
+    let pinned = include_str!("../Cargo.toml")
+        .lines()
+        .find(|line| line.starts_with("intrusive_queue = "))
+        .and_then(|line| line.split_once("git = "))
+        .map(|(_, source)| source)
+        .expect("Cargo.toml pins intrusive_queue by git");
+    let copied = format!("intrusive_queue = {{ git = {pinned}\n");
+    assert!(include_str!("../README.md").contains(&copied), "{copied}");
+}
