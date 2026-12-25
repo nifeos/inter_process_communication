@@ -67,12 +67,13 @@ its node sits on no queue. A verdict that leaves the caller off a queue hands it
 the one verdict that queues the caller keeps it. A token comes from a pop, from a removal, or from
 thread creation.
 
-A token is sound under two obligations, `Unqueued::new`'s: the node outlives every queue it joins,
-and nothing names it outside the token while it sits on a queue. The kernel meets both: the
-scheduler blocks a queued thread, and the reaper never frees a blocked thread. Suppose a verdict handed back the
-partner's token in the caller's place. The running thread would then hold a token for a thread its
-waker is about to queue. That gives two tokens for one node, the double queuing the token exists
-to rule out.
+A token is sound under two obligations, `Unqueued::new`'s. The node stays valid for as long as its
+token, or a queue that holds it, can reach it. The node is on no queue and has no other token, and
+while it waits on a queue, nothing but the queue writes its link and no reference to it is live
+across a queue operation. The kernel meets both: the scheduler blocks a queued thread, and the
+reaper never frees a blocked thread. Suppose a verdict handed back the partner's token in the
+caller's place. The running thread would then hold a token for a thread its waker is about to queue.
+That gives two tokens for one node, the double queuing the token exists to rule out.
 
 The verdict enums compare and print by hand rather than by derive. A derive would demand
 `T: PartialEq` and `T: Debug`, the kernel's TCB is neither, and the code compares only the

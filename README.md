@@ -46,13 +46,14 @@ These operations return a verdict, an enum the caller matches on:
 A send, receive or wait verdict that leaves the caller off a queue hands its token back, and the
 one that queues the caller keeps the token.
 
-The other operations return plain types. `Rendezvous::receive_slot_free` returns a `Result`: a
-`ReceiveVerdict`, or the caller's token when every waiting sender needs a slot.
-`Rendezvous::signal` returns the token of the receiver it woke, if any, and the remove methods
-return the token of the thread they took off, if it was there. `Timer::cancel` returns whether it
-stopped a deadline, and `Timer::expire` returns the target when the deadline is due.
-`AddressWaitTable::park` returns nothing, and `AddressWaitTable::take` returns a queue of the
-waiters to wake.
+The other operations return plain types, and `cargo doc --open` lists them all. The main ones:
+`Rendezvous::receive_slot_free` returns a `Result`: a `ReceiveVerdict`, or the caller's token when
+every waiting sender needs a slot. `Rendezvous::signal` returns the token of the receiver it woke,
+if any, and the remove methods return the token of the thread they took off, if it was there.
+`Notification::try_wait` returns the word it took, which is zero when no signal was pending.
+`Timer::cancel` returns whether it stopped a deadline, and `Timer::expire` returns the target when
+the deadline is due. `AddressWaitTable::park` returns nothing, and `AddressWaitTable::take` returns
+a queue of the waiters to wake.
 
 `Rendezvous::bind_to_interrupt` makes an
 endpoint refuse every send (`SendVerdict::Refused`), so a driver waiting on a hardware interrupt
@@ -69,16 +70,18 @@ inter_process_communication = { git = "https://github.com/nifeos/inter_process_c
 intrusive_queue = { git = "https://github.com/partsfoundry/intrusive_queue", rev = "d6724834611b9a00f26280f684fbeb7b57eadf13" }
 ```
 
-Copy the second line exactly. Its `rev` is the one this crate's `Cargo.toml` pins. Cargo treats the
+Copy the second line exactly. Its `rev` is the one this crate's `Cargo.toml` pins. When you update
+this crate, copy the line from this README again, because the pin may have moved. Cargo treats the
 same commit named by a tag, or by the URL alone, as a different package, and then the two crates'
 types do not match. `cargo doc --open` in a clone builds this crate's documentation.
 
 The example uses three names from `intrusive_queue`. A `Node` is a type that can sit on a queue. A
 `Link` is the field in the node that the queue writes. An `Unqueued` token proves that its node is
-on no queue. `Unqueued::new` is the one `unsafe` call, and its caller promises two things:
+on no queue. `Unqueued::new` mints a token. It is `unsafe`, and its caller promises two things:
 
-- The node outlives every queue it joins.
-- The node is on no queue and has no other token, and nothing but the queue touches it while it waits there.
+- The node stays valid for as long as its token, or a queue that holds it, can reach it.
+- The node is on no queue and has no other token. While it waits on a queue, nothing but the queue
+  writes its link, and no reference to the node is live across a queue operation.
 
 Take the pointer from the node's owner, with `&raw mut` or `Box::into_raw`, and never from a
 reference, as `NonNull::from(&mut node)` does. A later borrow of the node invalidates a pointer

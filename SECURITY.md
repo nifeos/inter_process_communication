@@ -14,10 +14,11 @@ harness, and both halves are interesting.
 ## Supported versions
 
 The latest commit on `main`. The crate has no release yet, so a fix lands there, and you take it by
-moving the `rev` or running `cargo update`. Once the crate has a release, the newest one is the
-supported version.
+moving the `rev` or running `cargo update`. Then copy the `intrusive_queue` line from the README
+again, because the pin may have moved. Once the crate has a release, the newest one is the supported
+version.
 
-Two checks keep `main` current. Dependabot proposes updates of the crate's dependencies weekly, 7
-days after each release and a security fix at once. The jobs that test the crate come from shared
-workflows in [crate-workflows](https://github.com/partsfoundry/crate-workflows), and they fail when
-this repository calls an outdated release of them.
+Dependabot proposes updates of the GitHub Actions weekly. It does not update `intrusive_queue`,
+which `Cargo.toml` pins to one commit; a maintainer moves that pin. The shared workflows in
+[crate-workflows](https://github.com/partsfoundry/crate-workflows) have a `lag` job, which fails
+when this repository calls a version of them that lacks a release more than 7 days old.
