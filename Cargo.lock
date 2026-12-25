@@ -11,5 +11,5 @@ dependencies = [
 
 [[package]]
 name = "intrusive_queue"
-version = "0.1.0-pre.1"
-source = "git+https://github.com/partsfoundry/intrusive_queue?rev=cee2b5935d74fafbf10c62e7b9e8adb2c89570bd#cee2b5935d74fafbf10c62e7b9e8adb2c89570bd"
+version = "0.1.0-pre.2"
+source = "git+https://github.com/partsfoundry/intrusive_queue?rev=d6724834611b9a00f26280f684fbeb7b57eadf13#d6724834611b9a00f26280f684fbeb7b57eadf13"
