@@ -10,6 +10,25 @@ Outside contributions are welcome and are reviewed by what the diff does and wha
 Contributors may use any tools they like. Whether to say which is up to the author; the project
 neither requires nor forbids it.
 
+## Before you open a pull request
+
+Run the main gates in your clone. `README.md` says how to install what they need:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --lib --target aarch64-unknown-none-softfloat   # also riscv64imac-unknown-none-elf and x86_64-unknown-none
+RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::invalid_html_tags" cargo doc --no-deps
+cargo kani
+```
+
+The shared workflows run these and more, such as the spelling and prose checks, on the pull
+request.
+
+`.githooks/` holds git hooks for the AI agents that maintain the crate, and git runs them only after
+`git config core.hooksPath .githooks`. One refuses a commit message without a `Co-Authored-By:`
+line, and the others keep two agents from writing to one branch. You do not need them.
 
 ## What the gates will ask of a change
 
