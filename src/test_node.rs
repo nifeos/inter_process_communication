@@ -102,6 +102,14 @@ impl core::ops::DerefMut for Owned {
     }
 }
 
+#[cfg(test)]
+impl Owned {
+    /// The owning pointer of the node, the `Box::into_raw` pointer every access derives from.
+    pub(crate) fn owning_pointer(&self) -> NonNull<N> {
+        self.0
+    }
+}
+
 /// A fresh boxed node.
 #[cfg(test)]
 pub(crate) fn node() -> Owned {
