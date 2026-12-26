@@ -18,7 +18,8 @@ moving the `rev` or running `cargo update`. Then copy the `intrusive_queue` line
 again, because the pin may have moved. Once the crate has a release, the newest one is the supported
 version.
 
-Dependabot proposes updates of the GitHub Actions weekly. It does not update `intrusive_queue`,
-which `Cargo.toml` pins to one commit; a maintainer moves that pin. The shared workflows in
+Dependabot proposes updates of the GitHub Actions and of the `intrusive_queue` pin weekly. A pull
+request that moves the pin fails the tests until the `intrusive_queue` line in the README moves with
+it. The shared workflows in
 [crate-workflows](https://github.com/partsfoundry/crate-workflows) have a `lag` job, which fails
 when this repository calls a version of them that lacks a release more than 7 days old.
