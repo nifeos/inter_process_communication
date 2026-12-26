@@ -67,12 +67,12 @@ on it by git, and on `intrusive_queue`, whose types its interface uses:
 ```toml
 [dependencies]
 inter_process_communication = { git = "https://github.com/nifeos/inter_process_communication" }
-intrusive_queue = { git = "https://github.com/partsfoundry/intrusive_queue", rev = "d6724834611b9a00f26280f684fbeb7b57eadf13" }
+intrusive_queue = { git = "https://github.com/partsfoundry/intrusive_queue", tag = "v0.1.0-pre.2" }
 ```
 
-Copy the second line exactly. Its `rev` is the one this crate's `Cargo.toml` pins. When you update
+Copy the second line exactly. Its `tag` is the one this crate's `Cargo.toml` pins. When you update
 this crate, copy the line from this README again, because the pin may have moved. Cargo treats the
-same commit named by a tag, or by the URL alone, as a different package, and then the two crates'
+same commit named by a `rev`, or by the URL alone, as a different package, and then the two crates'
 types do not match. `cargo doc --open` in a clone builds this crate's documentation.
 
 The example uses three names from `intrusive_queue`. A `Node` is a type that can sit on a queue. A
